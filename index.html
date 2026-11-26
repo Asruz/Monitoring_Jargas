@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring & Segmentasi Pelanggan Gas Kota — Surabaya–Gresik</title>
+<meta name="theme-color" content="#1f3864">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="" width="32" height="32">
+    <div>
+      <h1>Monitoring & Segmentasi Pelanggan Gas Kota</h1>
+      <p class="sub">Wilayah Surabaya & Gresik • Proyek magang PGN Area Pasuruan • data s.d. <span id="cutoff"></span></p>
+    </div>
+  </div>
+  <div class="filters">
+    <label for="fWil">Wilayah</label>
+    <select id="fWil"></select>
+    <button id="btnInstall" class="ghost" hidden>Pasang di HP</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="ringkasan" aria-selected="true">Ringkasan</button>
+  <button role="tab" data-tab="kelurahan">Kelurahan</button>
+  <button role="tab" data-tab="segmen">Segmen</button>
+  <button role="tab" data-tab="batal">Batal & Keluhan</button>
+  <button role="tab" data-tab="peta">Peta</button>
+  <button role="tab" data-tab="prediksi">Prediksi Segmen</button>
+</nav>
+
+<main>
+  <!-- RINGKASAN -->
+  <section id="ringkasan" class="tab active">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card"><h3>Realisasi BBG kumulatif vs target</h3><p class="hint" id="hintTarget"></p><div class="chart"><canvas id="cKum"></canvas></div></div>
+      <div class="card"><h3>Corong tahapan pemasangan</h3><p class="hint">Pelanggan ber-ID; persentase dari BBG terbit</p><div class="chart"><canvas id="cFunnel"></canvas></div></div>
+    </div>
+    <div class="card"><h3>Gas In per bulan</h3><div class="chart sm"><canvas id="cGasin"></canvas></div></div>
+  </section>
+
+  <!-- KELURAHAN -->
+  <section id="kelurahan" class="tab">
+    <div class="card">
+      <div class="row-between"><h3>Target vs realisasi per kelurahan</h3><input id="qKel" type="search" placeholder="Cari kelurahan…"></div>
+      <p class="hint">Klik judul kolom untuk mengurutkan. Kelurahan prioritas = banyak pelanggan "Hampir Aktif" + "Tertahan Awal".</p>
+      <div class="tablewrap"><table id="tKel"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- SEGMEN -->
+  <section id="segmen" class="tab">
+    <div class="grid2">
+      <div class="card"><h3>Segmen RFM</h3><div class="chart"><canvas id="cSeg"></canvas></div></div>
+      <div class="card"><h3>Klaster K-Means (k = 4)</h3><div class="chart"><canvas id="cKlaster"></canvas></div></div>
+    </div>
+    <div class="card"><h3>Aksi CRM per segmen</h3><div id="aksi" class="aksi"></div></div>
+  </section>
+
+  <!-- BATAL & KELUHAN -->
+  <section id="batal" class="tab">
+    <div class="grid2">
+      <div class="card"><h3>Alasan calon pelanggan batal</h3><p class="hint" id="hintBatal"></p><div class="chart"><canvas id="cBatal"></canvas></div></div>
+      <div class="card"><h3>Jenis keluhan pelanggan & lama penyelesaian</h3><p class="hint">Seluruh wilayah (data keluhan tidak per pelanggan)</p><div class="chart"><canvas id="cKeluhan"></canvas></div></div>
+    </div>
+  </section>
+
+  <!-- PETA -->
+  <section id="peta" class="tab">
+    <div class="card">
+      <h3>Sebaran titik pemasangan (grid ±450 m)</h3>
+      <p class="hint">Ukuran lingkaran = jumlah titik ter-tagging; warna = % sudah Gas In. Koordinat rumah tidak ditampilkan (privasi).</p>
+      <div id="map"></div>
+      <div class="legend" id="mapLegend"></div>
+    </div>
+  </section>
+
+  <!-- PREDIKSI -->
+  <section id="prediksi" class="tab">
+    <div class="grid2">
+      <form class="card" id="formPred">
+        <h3>Data pelanggan</h3>
+        <p class="hint">Data yang diisi diproses di perangkat ini saja (tidak dikirim ke server).</p>
+        <label>Wilayah<select name="wilayah" id="pWil"></select></label>
+        <label>Tanggal tahap terakhir<input type="date" name="tgl" required></label>
+        <fieldset><legend>Tahapan yang sudah dilalui</legend>
+          <label class="chk"><input type="checkbox" name="t" value="bbg" checked> BBG terbit</label>
+          <label class="chk"><input type="checkbox" name="t" value="bakkp"> BAKKP disetujui</label>
+          <label class="chk"><input type="checkbox" name="t" value="tagging"> Tagging</label>
+          <label class="chk"><input type="checkbox" name="t" value="sk"> SK</label>
+          <label class="chk"><input type="checkbox" name="t" value="sr"> SR</label>
+          <label class="chk"><input type="checkbox" name="t" value="gasin"> Gas In</label>
+        </fieldset>
+        <label>Daya listrik (VA)<select name="daya" id="pDaya"></select></label>
+        <label>Status FID<select name="fid"><option>BARU</option><option>LANJUT</option><option>BATAL</option><option>FAILED</option><option>NO RESPONSE</option></select></label>
+        <button type="submit">Prediksi segmen</button>
+      </form>
+      <div class="card" id="hasil">
+        <h3>Hasil</h3>
+        <p class="hint" id="modelInfo">Memuat model…</p>
+        <div id="hasilIsi" class="muted">Isi form lalu tekan <b>Prediksi segmen</b>.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Sumber: master data magang PGN (diolah lewat pipeline ETL → SQLite → JSON agregat). Model: K-Means RFM & JST (TensorFlow.js).
+  <span id="offline" hidden>• Mode offline</span>
+</footer>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/tf.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
